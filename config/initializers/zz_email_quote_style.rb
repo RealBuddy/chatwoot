@@ -46,6 +46,6 @@ module EmailQuoteStyle
   end
 
   def self.normalize(url)
-    url.downcase.sub(%r{\Ahttps?://}, '').sub(/\Awww\./, '').chomp('/')
+    url.downcase.sub(%r{\Ahttps?://}, '').delete_prefix('www.').chomp('/')
   end
 end
