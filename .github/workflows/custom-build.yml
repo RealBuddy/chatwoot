@@ -1,9 +1,7 @@
 name: Custom fork - test and build image
 
+# Manual only: Actions -> "Custom fork - test and build image" -> Run workflow.
 on:
-  push:
-    branches:
-      - 'custom/**'
   workflow_dispatch:
 
 permissions:

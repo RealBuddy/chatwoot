@@ -2,7 +2,7 @@
 
 Branch `custom/main` = upstream release tag in `.custom/BASE_TAG` + the commits below.
 The server image is built from this branch by `.github/workflows/custom-build.yml`
-and published as `ghcr.io/<owner>/chatwoot:<base-tag>-custom`.
+(manual run only) and published as `ghcr.io/<owner>/chatwoot:<base-tag>-custom`.
 
 ## Patches
 
@@ -26,10 +26,10 @@ Upstream files touched: `MessageMeta.vue`, `bubbles/Email/Index.vue`,
 
 ## Upgrading
 
-`.github/workflows/custom-upstream-check.yml` runs weekly: if upstream has a newer
-release tag it rebases these commits onto it as `custom/<tag>`, runs the build
-workflow and opens an issue if the rebase or tests fail. To adopt: fast-forward
-`custom/main` to `custom/<tag>` and switch the server image tag.
+Manual: `git rebase --onto <new-tag> <old-tag> custom/main`, update `.custom/BASE_TAG`,
+push, run the build workflow, switch the server image tag.
+`.github/workflows/custom-upstream-check.yml` can do the rebase for you (manual run;
+its schedule is disabled in the repository settings).
 
 ## Public repository
 
