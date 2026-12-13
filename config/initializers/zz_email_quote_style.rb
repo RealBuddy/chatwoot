@@ -7,6 +7,8 @@
 # 2. Tracking redirects in quotes: the quote is built from the plain-text part of the incoming
 #    email, where clients such as Gmail spell out every link as "text <https://…/tr/cl/…>".
 #    Those Brevo/Sendinblue click-tracking URLs are dropped; the readable link next to them stays.
+# 3. Plain-text part (email_reply.text.erb): Chatwoot ships HTML-only replies, which spam filters
+#    penalise. The text part is the message markdown with links spelled out and tracking URLs removed.
 module EmailQuoteStyle
   STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'.freeze
   TRACKING_URL = %r{
@@ -16,6 +18,23 @@ module EmailQuoteStyle
   def self.apply(html)
     html = html.to_s.gsub(/<blockquote(?![^>]*\sstyle=)/i, %(<blockquote style="#{STYLE}"))
     strip_tracking_urls(html)
+  end
+
+  MARKDOWN_LINK = /\[([^\]]*)\]\(([^)\s]+)\)/
+
+  def self.plain_text(text)
+    text.to_s
+        .gsub(MARKDOWN_LINK) { plain_link(Regexp.last_match(1), Regexp.last_match(2)) }
+        .gsub(TRACKING_URL, '')
+        .gsub(/[ \t]+$/, '')
+  end
+
+  def self.plain_link(label, url)
+    label = label.strip
+    return label if url.match?(TRACKING_URL)
+    return url if label.empty? || label.delete_prefix('mailto:') == url.delete_prefix('mailto:') || label == url
+
+    "#{label} (#{url.delete_prefix('mailto:')})"
   end
 
   def self.strip_tracking_urls(html)

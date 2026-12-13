@@ -49,4 +49,19 @@ describe EmailQuoteStyle do
       expect(described_class.apply(html)).to eq(html)
     end
   end
+
+  describe '.plain_text' do
+    it 'spells out markdown links and drops tracking URLs' do
+      text = "Ver [detalles](https://example.com/a) y [https://example.com](https://example.com)\n" \
+             "> enlace: https://quehayhoy.es <https://a.r.bh.d.sendibt3.com/tr/cl/xyz>\n" \
+             '> [View in browser](https://b.r.tsp1-brevo.net/tr/mr/abc)'
+
+      result = described_class.plain_text(text)
+
+      expect(result).to include('Ver detalles (https://example.com/a) y https://example.com')
+      expect(result).to include('> enlace: https://quehayhoy.es')
+      expect(result).not_to include('sendibt3')
+      expect(result).to end_with('> View in browser')
+    end
+  end
 end

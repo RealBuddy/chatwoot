@@ -1,0 +1,9 @@
+<%# fork-patch: plain-text alternative of email_reply.html.erb (see config/initializers/zz_email_quote_style.rb) %>
+<%= raw EmailQuoteStyle.plain_text(@message.content_attributes.dig('email', 'text_content', 'reply').presence || @message.content) %>
+<% if @large_attachments.present? %>
+
+<%= raw I18n.t('conversations.reply.attachments') %>
+<% @large_attachments.each do |attachment| %>
+<%= raw "#{attachment.file.filename}: #{attachment.file_url}" %>
+<% end %>
+<% end %>

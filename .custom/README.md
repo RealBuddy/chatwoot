@@ -26,6 +26,9 @@ The server image is built from this branch by `.github/workflows/custom-build.ym
    Brevo/Sendinblue click-tracking URLs (`…/tr/…`) that clients like Gmail spell out in the
    plain-text part the quote is built from; used from
    `app/views/mailers/conversation_reply_mailer/email_reply.html.erb` (2 lines).
+5. **Plain-text part for email replies** – `app/views/mailers/conversation_reply_mailer/email_reply.text.erb`
+   (new): upstream sends HTML-only replies, which spam filters penalise; with this template
+   ActionMailer sends multipart/alternative.
 
 Upstream files touched: `MessageMeta.vue`, `bubbles/Email/Index.vue`,
 `bubbles/Email/specs/Index.spec.js`, `conversation_reply_mailer/email_reply.html.erb`. Everything else is new files.
