@@ -1,0 +1,58 @@
+name: Custom fork - check upstream release
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  rebase:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: custom/main
+          fetch-depth: 0
+      - name: Find latest upstream release
+        id: tags
+        run: |
+          BASE_TAG=$(cat .custom/BASE_TAG)
+          git fetch --no-tags https://github.com/chatwoot/chatwoot.git \
+            "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"
+          LATEST=$(git ls-remote --tags --refs https://github.com/chatwoot/chatwoot.git 'v*' \
+            | awk -F/ '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "base=${BASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "latest=${LATEST}" >> "$GITHUB_OUTPUT"
+          echo "Base ${BASE_TAG}, latest upstream ${LATEST}"
+      - name: Rebase fork commits onto the new release
+        if: steps.tags.outputs.latest != steps.tags.outputs.base
+        id: rebase
+        env:
+          BASE: ${{ steps.tags.outputs.base }}
+          LATEST: ${{ steps.tags.outputs.latest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git ls-remote --exit-code origin "refs/heads/custom/${LATEST}" >/dev/null; then
+            echo "custom/${LATEST} already exists"; exit 0
+          fi
+          git fetch --no-tags https://github.com/chatwoot/chatwoot.git "refs/tags/${LATEST}:refs/tags/${LATEST}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "custom/${LATEST}"
+          if ! git rebase --onto "${LATEST}" "${BASE}"; then
+            git rebase --abort
+            gh issue create --title "Fork patches do not apply on ${LATEST}" \
+              --body "Rebasing custom/main (${BASE}) onto ${LATEST} hit conflicts. Rebase manually: git rebase --onto ${LATEST} ${BASE} custom/main"
+            exit 1
+          fi
+          echo "${LATEST}" > .custom/BASE_TAG
+          git commit -am "Fork: base on ${LATEST}"
+          git push origin "custom/${LATEST}"
+          gh workflow run custom-build.yml --ref "custom/${LATEST}"
+          gh issue create --title "Upstream ${LATEST}: fork rebased, build started" \
+            --body "Branch custom/${LATEST} is ready. Check the 'Custom fork - test and build image' run; if green, fast-forward custom/main and switch the server image."

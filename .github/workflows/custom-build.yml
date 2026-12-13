@@ -1,0 +1,123 @@
+name: Custom fork - test and build image
+
+on:
+  push:
+    branches:
+      - 'custom/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: custom-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan fork commits for secrets
+        run: |
+          BASE_TAG=$(cat .custom/BASE_TAG)
+          git fetch --no-tags https://github.com/chatwoot/chatwoot.git "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+            git --log-opts="${BASE_TAG}..HEAD" --redact --verbose /repo
+
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm i
+      - name: ESLint (patched files)
+        run: pnpm exec eslint app/javascript/dashboard/components-next/message/
+      - name: Vitest (message components)
+        run: pnpm exec vitest run app/javascript/dashboard/components-next/message
+
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ''
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Install libvips
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips42t64
+      - name: Rubocop (patched files)
+        run: >-
+          bundle exec rubocop
+          app/controllers/webhooks/brevo_controller.rb
+          app/jobs/webhooks/brevo_events_job.rb
+          app/services/brevo
+          config/initializers/zz_brevo_email_status_routes.rb
+          spec/services/brevo
+          spec/controllers/webhooks/brevo_controller_spec.rb
+      - run: bundle exec rake db:create db:schema:load
+      - name: RSpec (patch + related upstream specs)
+        run: >-
+          bundle exec rspec
+          spec/services/brevo
+          spec/controllers/webhooks/brevo_controller_spec.rb
+          spec/services/messages/status_update_service_spec.rb
+          spec/models/message_spec.rb
+          spec/mailers/conversation_reply_mailer_spec.rb
+
+  image:
+    needs: [secrets-scan, frontend, backend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image tags
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          BASE_TAG=$(cat .custom/BASE_TAG)
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          IMAGE="ghcr.io/${OWNER}/chatwoot"
+          TAGS="${IMAGE}:${BASE_TAG}-custom-${SHORT_SHA}"
+          if [ "${{ github.ref_name }}" = "custom/main" ]; then
+            TAGS="${TAGS},${IMAGE}:${BASE_TAG}-custom,${IMAGE}:custom-latest"
+          fi
+          echo "TAGS=${TAGS}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.TAGS }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

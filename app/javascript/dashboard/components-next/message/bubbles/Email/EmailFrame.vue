@@ -1,5 +1,5 @@
 <script setup>
-// danyco: drop-in replacement for vue-letter's <Letter> (same props), imported by Index.vue.
+// fork-patch: drop-in replacement for vue-letter's <Letter> (same props), imported by Index.vue.
 // Renders the email body in a sandboxed iframe so it looks like it does in a mail client:
 // the email's own CSS applies and the dashboard's Tailwind/prose styles do not.
 // No allow-scripts: nothing inside the frame can run code; allow-same-origin only lets

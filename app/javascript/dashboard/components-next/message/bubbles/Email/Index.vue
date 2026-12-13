@@ -1,6 +1,6 @@
 <script setup>
 import { computed, useTemplateRef, ref, onMounted } from 'vue';
-import Letter from './EmailFrame.vue'; // danyco: render emails in an isolated frame
+import Letter from './EmailFrame.vue'; // fork-patch: render emails in an isolated frame
 import { sanitizeTextForRender } from '@chatwoot/utils';
 import { allowedCssProperties } from 'lettersanitizer';
 
@@ -32,7 +32,7 @@ const showQuotedMessage = ref(false);
 const contentContainer = useTemplateRef('contentContainer');
 
 onMounted(() => {
-  isExpandable.value = false; // danyco: always show the full email
+  isExpandable.value = false; // fork-patch: always show the full email
 });
 
 const isOutgoing = computed(() => messageType.value === MESSAGE_TYPES.OUTGOING);
