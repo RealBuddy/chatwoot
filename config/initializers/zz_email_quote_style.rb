@@ -42,6 +42,6 @@ module EmailQuoteStyle
     before = link.previous_sibling
     after = link.next_sibling
     before.content = before.content.sub(/\s*<\z/, '') if before&.text?
-    after.content = after.content.sub(/\A>/, '') if after&.text?
+    after.content = after.content.delete_prefix('>') if after&.text?
   end
 end

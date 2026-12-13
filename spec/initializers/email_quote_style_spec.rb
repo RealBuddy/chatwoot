@@ -21,7 +21,7 @@ describe EmailQuoteStyle do
     let(:tracking) { 'https://baiffdbd.r.bh.d.sendibt3.com/tr/cl/uipeXS-VBX_ezrhso' }
 
     it 'drops the tracking URL and keeps the readable link' do
-      html = "<blockquote><p>enlace: <a href=\"https://quehayhoy.es\">https://quehayhoy.es</a> " \
+      html = '<blockquote><p>enlace: <a href="https://quehayhoy.es">https://quehayhoy.es</a> ' \
              "&lt;<a href=\"#{tracking}\">#{tracking}</a>&gt;</p></blockquote>"
       result = described_class.apply(html)
 
