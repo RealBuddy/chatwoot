@@ -28,7 +28,11 @@ The server image is built from this branch by `.github/workflows/custom-build.ym
    `app/views/mailers/conversation_reply_mailer/email_reply.html.erb` (2 lines).
 5. **Plain-text part for email replies** – `app/views/mailers/conversation_reply_mailer/email_reply.text.erb`
    (new): upstream sends HTML-only replies, which spam filters penalise; with this template
-   ActionMailer sends multipart/alternative.
+   ActionMailer sends multipart/alternative. Upstream mailer specs adjusted to read `html_part`.
+6. **Read status synced to the mailbox** – opening an email conversation flags its incoming emails
+   `\Seen` over IMAP (`app/services/imap/mark_seen_service.rb`, `app/jobs/imap/mark_seen_job.rb`,
+   hooked via `config/initializers/zz_imap_mark_seen.rb` into
+   `Notification::MarkConversationReadService`). Upstream only reads with BODY.PEEK.
 
 Upstream files touched: `MessageMeta.vue`, `bubbles/Email/Index.vue`,
 `bubbles/Email/specs/Index.spec.js`, `conversation_reply_mailer/email_reply.html.erb`. Everything else is new files.
