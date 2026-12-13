@@ -76,6 +76,8 @@ jobs:
           app/jobs/webhooks/brevo_events_job.rb
           app/services/brevo
           config/initializers/zz_brevo_email_status_routes.rb
+          config/initializers/zz_email_quote_style.rb
+          spec/initializers/email_quote_style_spec.rb
           spec/services/brevo
           spec/controllers/webhooks/brevo_controller_spec.rb
       - run: bundle exec rake db:create db:schema:load
@@ -84,6 +86,7 @@ jobs:
           bundle exec rspec
           spec/services/brevo
           spec/controllers/webhooks/brevo_controller_spec.rb
+          spec/initializers/email_quote_style_spec.rb
           spec/services/messages/status_update_service_spec.rb
           spec/models/message_spec.rb
           spec/mailers/conversation_reply_mailer_spec.rb

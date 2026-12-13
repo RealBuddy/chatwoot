@@ -21,8 +21,12 @@ The server image is built from this branch by `.github/workflows/custom-build.ym
    "expand" clamp is disabled there (1 line). Restores `<head>` styles that the quote
    extractor drops.
 
+4. **Email reply quotes without the staircase** – `config/initializers/zz_email_quote_style.rb`
+   (new) styles `<blockquote>` Gmail-like; used from
+   `app/views/mailers/conversation_reply_mailer/email_reply.html.erb` (2 lines).
+
 Upstream files touched: `MessageMeta.vue`, `bubbles/Email/Index.vue`,
-`bubbles/Email/specs/Index.spec.js`. Everything else is new files.
+`bubbles/Email/specs/Index.spec.js`, `conversation_reply_mailer/email_reply.html.erb`. Everything else is new files.
 
 ## Upgrading
 
