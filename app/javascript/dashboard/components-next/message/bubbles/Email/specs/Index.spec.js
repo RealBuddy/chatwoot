@@ -56,8 +56,8 @@ describe('Email bubble', () => {
     const wrapper = mountBubble({});
     const letter = wrapper.find('.letter-render');
 
-    expect(letter.text()).toContain('Latest reply');
-    expect(letter.text()).not.toContain('Older reply');
+    expect(letter.attributes('srcdoc')).toContain('Latest reply');
+    expect(letter.attributes('srcdoc')).not.toContain('Older reply');
     expect(wrapper.text()).toContain('CHAT_LIST.SHOW_QUOTED_TEXT');
   });
 
@@ -65,8 +65,8 @@ describe('Email bubble', () => {
     const wrapper = mountBubble({ forwardedMessageId: 501 });
     const letter = wrapper.find('.letter-render');
 
-    expect(letter.text()).toContain('Latest reply');
-    expect(letter.text()).toContain('Older reply');
+    expect(letter.attributes('srcdoc')).toContain('Latest reply');
+    expect(letter.attributes('srcdoc')).toContain('Older reply');
     expect(wrapper.text()).not.toContain('CHAT_LIST.SHOW_QUOTED_TEXT');
   });
 });

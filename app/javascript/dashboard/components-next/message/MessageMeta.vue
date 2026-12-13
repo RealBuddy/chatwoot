@@ -96,6 +96,10 @@ const isDelivered = computed(() => {
   }
   // API inbox messages use real delivered status from the external system.
   if (isAPIInbox.value) return status.value === MESSAGE_STATUS.DELIVERED;
+  // Email: delivery status reported by the SMTP provider webhook (Brevo).
+  if (isAnEmailChannel.value) {
+    return sourceId.value && status.value === MESSAGE_STATUS.DELIVERED;
+  }
   // All messages marked as delivered for the web widget inbox once they are sent.
   if (isAWebWidgetInbox.value) {
     return status.value === MESSAGE_STATUS.SENT;
@@ -122,6 +126,11 @@ const isRead = computed(() => {
 
   if (isAWebWidgetInbox.value || isAPIInbox.value) {
     return status.value === MESSAGE_STATUS.READ;
+  }
+
+  // Email: open reported by the SMTP provider webhook (Brevo).
+  if (isAnEmailChannel.value) {
+    return sourceId.value && status.value === MESSAGE_STATUS.READ;
   }
 
   return false;
