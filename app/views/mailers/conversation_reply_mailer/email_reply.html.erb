@@ -1,7 +1,7 @@
 <% if @message.content_attributes.dig('email', 'html_content', 'reply').present? %>
-<%= EmailQuoteStyle.apply(@message.content_attributes.dig('email', 'html_content', 'reply'), inbox: @message.inbox).html_safe %>
+<%= EmailQuoteStyle.apply(@message.content_attributes.dig('email', 'html_content', 'reply')).html_safe %>
 <% elsif @message.content %>
-<%= EmailQuoteStyle.apply(@message.outgoing_content, inbox: @message.inbox).html_safe %>
+<%= EmailQuoteStyle.apply(@message.outgoing_content).html_safe %>
 <% end %>
 <% if @large_attachments.present? %>
 <p><%= I18n.t('conversations.reply.attachments') %></p>

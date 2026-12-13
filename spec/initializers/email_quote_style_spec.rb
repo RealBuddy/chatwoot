@@ -17,34 +17,36 @@ describe EmailQuoteStyle do
     expect(described_class.apply(nil)).to eq('')
   end
 
-  context 'with a Brevo inbox' do
-    let(:brevo_inbox) do
-      create(:channel_email, smtp_enabled: true, smtp_address: 'smtp-relay.brevo.com', smtp_port: 587).inbox
-    end
-    let(:other_inbox) do
-      create(:channel_email, smtp_enabled: true, smtp_address: 'smtp.example.com', smtp_port: 587).inbox
-    end
-    let(:html) do
-      '<p>See <a href="https://example.com/a">details</a>, <a href="https://example.com">https://example.com</a> ' \
-        'and <a href="mailto:x@example.com">x@example.com</a>. <a href="https://example.com">Example.com</a></p>'
-    end
+  context 'with click-tracking URLs in the quoted thread' do
+    let(:tracking) { 'https://baiffdbd.r.bh.d.sendibt3.com/tr/cl/uipeXS-VBX_ezrhso' }
 
-    it 'turns links into plain text so Brevo does not rewrite them' do
-      result = described_class.apply(html, inbox: brevo_inbox)
+    it 'drops the tracking URL and keeps the readable link' do
+      html = "<blockquote><p>enlace: <a href=\"https://quehayhoy.es\">https://quehayhoy.es</a> " \
+             "&lt;<a href=\"#{tracking}\">#{tracking}</a>&gt;</p></blockquote>"
+      result = described_class.apply(html)
 
-      expect(result).not_to include('<a')
-      expect(result).to include('details (https://example.com/a)', 'https://example.com and', 'x@example.com.', 'Example.com</p>')
+      expect(result).to include('https://quehayhoy.es')
+      expect(result).not_to include('sendibt3')
     end
 
-    it 'keeps links for inboxes that do not send through Brevo' do
-      expect(described_class.apply(html, inbox: other_inbox)).to include('<a href="https://example.com/a">')
+    it 'drops tracking URLs written as plain text' do
+      result = described_class.apply("<p>see https://quehayhoy.es <#{tracking}></p>".gsub('<h', '&lt;h').sub('></p>', '&gt;</p>'))
+
+      expect(result).not_to include('sendibt3')
+      expect(result).to include('see https://quehayhoy.es')
     end
 
-    it 'keeps images that were wrapped in links' do
-      result = described_class.apply('<a href="https://example.com"><img src="https://example.com/logo.png"></a>', inbox: brevo_inbox)
+    it 'keeps the text of a tracked link with readable text' do
+      result = described_class.apply(%(<p><a href="https://x.r.tsp1-brevo.net/tr/mr/abc">View in browser</a></p>))
 
-      expect(result).to include('<img')
-      expect(result).not_to include('<a')
+      expect(result).to include('View in browser')
+      expect(result).not_to include('brevo.net')
+    end
+
+    it 'leaves ordinary links alone' do
+      html = '<p><a href="https://example.com/a">details</a></p>'
+
+      expect(described_class.apply(html)).to eq(html)
     end
   end
 end

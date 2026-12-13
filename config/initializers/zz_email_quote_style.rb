@@ -4,48 +4,44 @@
 # 1. Quotes: replies quote the earlier thread as <blockquote>. Mail clients indent a bare
 #    blockquote by ~40px per level, so long threads turn into a staircase. Give it the Gmail
 #    look instead: full width with a thin grey rule on the left.
-# 2. Links (only for inboxes that send through Brevo): Brevo rewrites every <a href> into a
-#    long tracking redirect, which then shows up verbatim when the recipient replies. Plain-text
-#    URLs are left alone by Brevo and are still made clickable by mail clients, so <a> tags are
-#    flattened to text.
+# 2. Tracking redirects in quotes: the quote is built from the plain-text part of the incoming
+#    email, where clients such as Gmail spell out every link as "text <https://…/tr/cl/…>".
+#    Those Brevo/Sendinblue click-tracking URLs are dropped; the readable link next to them stays.
 module EmailQuoteStyle
   STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'.freeze
+  TRACKING_URL = %r{
+    <?https?://[a-z0-9.-]+\.(?:sendibt\d*\.com|[a-z0-9-]*brevo\.net|sendinblue\.com)/tr/[^\s<>"]*>?
+  }ix
 
-  def self.apply(html, inbox: nil)
+  def self.apply(html)
     html = html.to_s.gsub(/<blockquote(?![^>]*\sstyle=)/i, %(<blockquote style="#{STYLE}"))
-    brevo?(inbox) ? flatten_links(html) : html
+    strip_tracking_urls(html)
   end
 
-  def self.brevo?(inbox)
-    channel = inbox&.channel
-    channel.respond_to?(:smtp_enabled) && channel.smtp_enabled && channel.smtp_address.to_s.include?('brevo')
-  end
-
-  def self.flatten_links(html)
-    return html unless html.include?('<a')
+  def self.strip_tracking_urls(html)
+    return html unless html.match?(TRACKING_URL)
 
     fragment = Nokogiri::HTML::DocumentFragment.parse(html)
-    fragment.css('a').each { |link| link.replace(link_replacement(link)) }
+    fragment.css('a').each { |link| unlink_tracking(link) }
+    fragment.xpath('.//text()').each { |node| node.content = node.content.gsub(TRACKING_URL, '').gsub(/[ \t]+\n/, "\n") }
     fragment.to_html
   end
 
-  def self.link_replacement(link)
-    return link.children if link.element_children.any?
+  def self.unlink_tracking(link)
+    return unless link['href'].to_s.match?(TRACKING_URL)
 
-    href = link['href'].to_s.strip
     text = link.text.strip
-    return text_node(link, text) if href.blank? || href.start_with?('mailto:', 'tel:')
-    return text_node(link, href) if text.blank?
-    return text_node(link, text) if normalize(text) == normalize(href)
+    return link.replace(Nokogiri::XML::Text.new(text, link.document)) unless text.empty? || text.match?(TRACKING_URL)
 
-    text_node(link, "#{text} (#{href})")
+    trim_angle_brackets(link)
+    link.remove
   end
 
-  def self.text_node(link, text)
-    Nokogiri::XML::Text.new(text, link.document)
-  end
-
-  def self.normalize(url)
-    url.downcase.sub(%r{\Ahttps?://}, '').delete_prefix('www.').chomp('/')
+  # "text <https://…>" — drop the angle brackets that wrapped the removed link.
+  def self.trim_angle_brackets(link)
+    before = link.previous_sibling
+    after = link.next_sibling
+    before.content = before.content.sub(/\s*<\z/, '') if before&.text?
+    after.content = after.content.sub(/\A>/, '') if after&.text?
   end
 end

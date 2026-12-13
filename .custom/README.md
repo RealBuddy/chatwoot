@@ -21,10 +21,10 @@ The server image is built from this branch by `.github/workflows/custom-build.ym
    "expand" clamp is disabled there (1 line). Restores `<head>` styles that the quote
    extractor drops.
 
-4. **Email reply quotes without the staircase, plain links for Brevo** –
-   `config/initializers/zz_email_quote_style.rb` (new) styles `<blockquote>` Gmail-like and, for
-   inboxes whose SMTP is Brevo, flattens `<a>` to plain text so Brevo does not rewrite links
-   into tracking redirects (no click events then); used from
+4. **Email reply quotes without the staircase, no tracking URLs in quotes** –
+   `config/initializers/zz_email_quote_style.rb` (new) styles `<blockquote>` Gmail-like and drops
+   Brevo/Sendinblue click-tracking URLs (`…/tr/…`) that clients like Gmail spell out in the
+   plain-text part the quote is built from; used from
    `app/views/mailers/conversation_reply_mailer/email_reply.html.erb` (2 lines).
 
 Upstream files touched: `MessageMeta.vue`, `bubbles/Email/Index.vue`,
