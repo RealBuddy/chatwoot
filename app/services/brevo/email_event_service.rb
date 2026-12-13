@@ -20,6 +20,17 @@ class Brevo::EmailEventService
   HANDLED_EVENTS = (%w[delivered soft_bounce deferred spam click unsubscribed] +
                     OPEN_EVENTS + PROXY_OPEN_EVENTS + FAILED_EVENTS).freeze
 
+  NOTE_TEMPLATES = {
+    'delivered' => '📬 Доставлено %<at>s',
+    'proxy_open' => '🛡 Картинки загружены через прокси %<at>s (Gmail/Apple). Это не значит, что письмо прочитали%<device>s',
+    'unique_proxy_open' => '🛡 Картинки загружены через прокси %<at>s (Gmail/Apple). Это не значит, что письмо прочитали%<device>s',
+    'click' => '🔗 Переход по ссылке %<at>s: %<link>s%<device>s',
+    'soft_bounce' => '⚠️ Временный отказ (soft bounce) %<at>s: %<reason>s. Brevo повторит попытку',
+    'deferred' => '⏳ Доставка отложена %<at>s: %<reason>s',
+    'spam' => '🚫 Получатель пометил письмо как спам %<at>s',
+    'unsubscribed' => '🔕 Получатель нажал «отписаться» %<at>s. Больше не писать'
+  }.freeze
+
   def initialize(event)
     @event = event.to_h.stringify_keys
   end
@@ -54,12 +65,14 @@ class Brevo::EmailEventService
     return if match.blank?
 
     message = Message.find_by(id: match[:id])
-    return if message.blank? || message.private?
-    return unless message.outgoing? || message.template?
-    return unless message.inbox.channel_type == 'Channel::Email'
-    return unless message.conversation.uuid.casecmp?(match[:uuid])
+    message if trackable?(message, match[:uuid])
+  end
 
-    message
+  def trackable?(message, conversation_uuid)
+    return false if message.blank? || message.private?
+    return false unless message.outgoing? || message.template?
+
+    message.inbox.channel_type == 'Channel::Email' && message.conversation.uuid.casecmp?(conversation_uuid)
   end
 
   def event_time
@@ -145,17 +158,10 @@ class Brevo::EmailEventService
   end
 
   def note_body(message)
-    case event_name
-    when 'delivered' then "📬 Доставлено #{local(event_time)}"
-    when *OPEN_EVENTS then open_note(message)
-    when *PROXY_OPEN_EVENTS then "🛡 Картинки загружены через прокси #{local(event_time)} (Gmail/Apple). Это не значит, что письмо прочитали#{device_suffix}"
-    when 'click' then "🔗 Переход по ссылке #{local(event_time)}: #{event['link']}#{device_suffix}"
-    when 'soft_bounce' then "⚠️ Временный отказ (soft bounce) #{local(event_time)}: #{reason}. Brevo повторит попытку"
-    when 'deferred' then "⏳ Доставка отложена #{local(event_time)}: #{reason}"
-    when 'spam' then "🚫 Получатель пометил письмо как спам #{local(event_time)}"
-    when 'unsubscribed' then "🔕 Получатель нажал «отписаться» #{local(event_time)}. Больше не писать"
-    else "⛔ #{failure_text} #{local(event_time)}"
-    end
+    return open_note(message) if OPEN_EVENTS.include?(event_name)
+    return "⛔ #{failure_text} #{local(event_time)}" unless NOTE_TEMPLATES.key?(event_name)
+
+    format(NOTE_TEMPLATES[event_name], at: local(event_time), link: event['link'], reason: reason, device: device_suffix)
   end
 
   def open_note(message)
